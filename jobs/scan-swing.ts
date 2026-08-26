@@ -19,11 +19,11 @@ export async function runSwingScan(): Promise<{ count: number; source: string }>
 
   const insert = db.prepare(
     `INSERT INTO recommendation
-      (id, coin_id, symbol, name, swing_score, risk, category, universe, why, pluses, minuses,
+      (id, coin_id, symbol, name, swing_score, risk, confidence, category, universe, why, pluses, minuses,
        horizon, invalidation, invalidation_price, price, market_cap, change_24h, change_7d, change_30d,
        binance_symbol, binance_futures, score_breakdown, source, created_at)
      VALUES
-      (@id, @coinId, @symbol, @name, @swingScore, @risk, @category, @universe, @why, @pluses, @minuses,
+      (@id, @coinId, @symbol, @name, @swingScore, @risk, @confidence, @category, @universe, @why, @pluses, @minuses,
        @horizon, @invalidation, @invalidationPrice, @price, @marketCap, @change24h, @change7d, @change30d,
        @binanceSymbol, @binanceFutures, @scoreBreakdown, @source, @createdAt)`
   );
@@ -75,9 +75,11 @@ export async function runSwingScan(): Promise<{ count: number; source: string }>
   // Alleen coins met een minimale score bewaren als "aanbeveling" (voorkomt ruis van zwakke picks)
   const worthShowing = scored.filter((r) => r.score >= 40);
 
-  const clearOld = db.prepare(`DELETE FROM recommendation WHERE source = @source`);
+  // Elke scan is een volledige verversing: eerst alle oude aanbevelingen weg (ongeacht bron),
+  // zodat live en demo-data nooit door elkaar blijven staan.
+  const clearOld = db.prepare(`DELETE FROM recommendation`);
   db.transaction(() => {
-    clearOld.run({ source: universe.source });
+    clearOld.run();
     for (const r of worthShowing) {
       const id = newId("rec");
       insert.run({
@@ -87,6 +89,7 @@ export async function runSwingScan(): Promise<{ count: number; source: string }>
         name: r.coin.name,
         swingScore: r.score,
         risk: r.risk,
+        confidence: r.coin.confidence,
         category: r.coin.category,
         universe: r.coin.universe,
         why: r.explanation.why,

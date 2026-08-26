@@ -9,6 +9,7 @@ interface RecommendationRow {
   name: string;
   swing_score: number;
   risk: string;
+  confidence: string;
   category: string;
   universe: string;
   why: string;
@@ -37,6 +38,7 @@ function serialize(row: RecommendationRow) {
     name: row.name,
     swingScore: row.swing_score,
     risk: row.risk,
+    confidence: row.confidence,
     category: row.category,
     universe: row.universe,
     why: row.why,

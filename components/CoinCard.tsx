@@ -10,6 +10,7 @@ export interface RecommendationDTO {
   name: string;
   swingScore: number;
   risk: "laag" | "midden" | "hoog";
+  confidence: "hoog" | "laag";
   category: string;
   universe: string;
   why: string;
@@ -93,6 +94,14 @@ export default function CoinCard({ rec }: { rec: RecommendationDTO }) {
             <ScoreBadge score={rec.swingScore} />
             <RiskBadge risk={rec.risk} />
             <CategoryBadge category={rec.category} />
+            {rec.confidence === "laag" && (
+              <span
+                className="badge bg-warn/20 text-warn"
+                title="Deze coin kon niet zeker aan CoinGecko-data gekoppeld worden; cijfers zijn beperkter (alleen Binance-ticker)."
+              >
+                lage betrouwbaarheid
+              </span>
+            )}
           </div>
         </div>
         <div className="text-right">

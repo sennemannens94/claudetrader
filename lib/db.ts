@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS recommendation (
   name TEXT NOT NULL,
   swing_score REAL NOT NULL,
   risk TEXT NOT NULL,
+  confidence TEXT NOT NULL DEFAULT 'hoog',
   category TEXT,
   universe TEXT NOT NULL,
   why TEXT NOT NULL,
