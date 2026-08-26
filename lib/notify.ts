@@ -38,6 +38,9 @@ export interface AlertPayload {
   sellAdvice?: string;
   binanceUrl: string;
   detailUrl?: string;
+  /** Extra context voor de paper-trade-engine (niet gebruikt door sendAlert zelf). */
+  category?: string;
+  score?: number;
 }
 
 function isOnCooldown(type: AlertType, refSymbol: string): boolean {
@@ -198,4 +201,28 @@ export async function sendAlert(payload: AlertPayload): Promise<SendAlertResult>
     alertId: id,
     partialFailure: errors.length > 0 ? errors.join("; ") : undefined,
   };
+}
+
+/**
+ * Stuurt een informationeel vervolgbericht (bv. "Paper trade geopend/gesloten") naar de
+ * geconfigureerde kanalen. Bewust ZONDER cooldown/dagmaximum/alert-tabel: dit is geen nieuw
+ * handelssignaal maar een directe follow-up op een alert die de gates al is gepasseerd.
+ * Faalt nooit hard — een mislukte follow-up mag de paper-engine niet blokkeren.
+ */
+export async function sendPaperTradeNotification(title: string, text: string, binanceUrl: string): Promise<void> {
+  const settings = getSettings();
+  if (settings.telegram_bot_token && settings.telegram_chat_id) {
+    try {
+      await sendTelegram(settings.telegram_bot_token, settings.telegram_chat_id, text, binanceUrl, undefined);
+    } catch (err) {
+      logError(`notify:telegram:paper (${title})`, err);
+    }
+  }
+  if (settings.ntfy_topic) {
+    try {
+      await sendNtfy(settings.ntfy_topic, title, text, binanceUrl);
+    } catch (err) {
+      logError(`notify:ntfy:paper (${title})`, err);
+    }
+  }
 }

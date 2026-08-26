@@ -112,6 +112,55 @@ CREATE TABLE IF NOT EXISTS active_position (
   closed_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS paper_trade (
+  id TEXT PRIMARY KEY,
+  alert_id TEXT,
+  source TEXT NOT NULL,
+  pair TEXT NOT NULL,
+  side TEXT NOT NULL DEFAULT 'long',
+  status TEXT NOT NULL DEFAULT 'open',
+  entry_price REAL,
+  stop_loss REAL,
+  take_profit_1 REAL,
+  take_profit_2 REAL,
+  size_quote_usd REAL NOT NULL,
+  fees_bps REAL NOT NULL,
+  slippage_bps REAL NOT NULL,
+  fill_type TEXT,
+  remaining_fraction REAL NOT NULL DEFAULT 1,
+  breakeven_active BOOLEAN DEFAULT 0,
+  opened_at TEXT,
+  closed_at TEXT,
+  close_price REAL,
+  close_reason TEXT,
+  r_multiple REAL,
+  pnl_usd REAL,
+  pnl_pct REAL,
+  realized_pnl_usd REAL NOT NULL DEFAULT 0,
+  mfe_pct REAL,
+  mae_pct REAL,
+  notes TEXT,
+  binance_url TEXT,
+  category TEXT,
+  score REAL,
+  taken_live BOOLEAN DEFAULT 0,
+  skip_reason TEXT,
+  last_checked_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS paper_fill (
+  id TEXT PRIMARY KEY,
+  paper_trade_id TEXT NOT NULL,
+  timestamp TEXT NOT NULL,
+  price REAL NOT NULL,
+  reason TEXT NOT NULL,
+  fraction REAL NOT NULL DEFAULT 1,
+  pnl_usd REAL,
+  FOREIGN KEY (paper_trade_id) REFERENCES paper_trade(id)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   telegram_bot_token TEXT DEFAULT '',
@@ -128,13 +177,26 @@ CREATE TABLE IF NOT EXISTS settings (
   daytrade_enabled BOOLEAN DEFAULT 1,
   only_binance_listed BOOLEAN DEFAULT 0,
   swing_scan_lock_until TEXT,
-  daytrade_scan_lock_until TEXT
+  daytrade_scan_lock_until TEXT,
+  paper_scan_lock_until TEXT,
+  paper_default_size_usd REAL DEFAULT 1000,
+  paper_max_open_trades INTEGER DEFAULT 15,
+  paper_max_per_day INTEGER DEFAULT 20,
+  paper_fees_bps REAL DEFAULT 10,
+  paper_slippage_bps REAL DEFAULT 5,
+  paper_use_next_candle_close BOOLEAN DEFAULT 1,
+  paper_auto_expire_hours_daytrade REAL DEFAULT 12,
+  paper_auto_expire_days_swing REAL DEFAULT 14
 );
 
 CREATE INDEX IF NOT EXISTS idx_recommendation_created ON recommendation(created_at);
 CREATE INDEX IF NOT EXISTS idx_daytrade_created ON daytrade_setup(created_at);
 CREATE INDEX IF NOT EXISTS idx_alert_created ON alert(created_at);
 CREATE INDEX IF NOT EXISTS idx_alert_type_ref ON alert(type, ref_symbol);
+CREATE INDEX IF NOT EXISTS idx_paper_trade_status ON paper_trade(status);
+CREATE INDEX IF NOT EXISTS idx_paper_trade_pair ON paper_trade(pair, source);
+CREATE INDEX IF NOT EXISTS idx_paper_trade_created ON paper_trade(created_at);
+CREATE INDEX IF NOT EXISTS idx_paper_fill_trade ON paper_fill(paper_trade_id);
 `;
 
 db.exec(SCHEMA);
@@ -150,6 +212,15 @@ function ensureColumn(table: string, columnDef: string) {
 }
 ensureColumn("settings", "swing_scan_lock_until TEXT");
 ensureColumn("settings", "daytrade_scan_lock_until TEXT");
+ensureColumn("settings", "paper_scan_lock_until TEXT");
+ensureColumn("settings", "paper_default_size_usd REAL DEFAULT 1000");
+ensureColumn("settings", "paper_max_open_trades INTEGER DEFAULT 15");
+ensureColumn("settings", "paper_max_per_day INTEGER DEFAULT 20");
+ensureColumn("settings", "paper_fees_bps REAL DEFAULT 10");
+ensureColumn("settings", "paper_slippage_bps REAL DEFAULT 5");
+ensureColumn("settings", "paper_use_next_candle_close BOOLEAN DEFAULT 1");
+ensureColumn("settings", "paper_auto_expire_hours_daytrade REAL DEFAULT 12");
+ensureColumn("settings", "paper_auto_expire_days_swing REAL DEFAULT 14");
 
 db.prepare(
   `INSERT OR IGNORE INTO settings (id) VALUES (1)`

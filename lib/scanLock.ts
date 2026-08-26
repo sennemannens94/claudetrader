@@ -1,9 +1,11 @@
 import { db } from "./db";
 
-type ScanName = "swing" | "daytrade";
+type ScanName = "swing" | "daytrade" | "paper";
 
 function column(name: ScanName): string {
-  return name === "swing" ? "swing_scan_lock_until" : "daytrade_scan_lock_until";
+  if (name === "swing") return "swing_scan_lock_until";
+  if (name === "daytrade") return "daytrade_scan_lock_until";
+  return "paper_scan_lock_until";
 }
 
 /**
