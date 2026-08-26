@@ -16,6 +16,14 @@ interface SettingsDTO {
   risk_appetite: "conservatief" | "normaal" | "agressief";
   daytrade_enabled: boolean;
   only_binance_listed: boolean;
+  paper_default_size_usd: number;
+  paper_max_open_trades: number;
+  paper_max_per_day: number;
+  paper_fees_bps: number;
+  paper_slippage_bps: number;
+  paper_use_next_candle_close: boolean;
+  paper_auto_expire_hours_daytrade: number;
+  paper_auto_expire_days_swing: number;
 }
 
 export default function InstellingenPage() {
@@ -67,7 +75,7 @@ export default function InstellingenPage() {
       const res = await fetch("/api/scan", { method: "POST" });
       const json = await res.json();
       setScanStatus(
-        `Klaar: ${json.swing.count} aanbevelingen (${json.swing.source}), ${json.daytrade.count} daytrade-setups, ${json.exits.triggered} exit-alert(s).`
+        `Klaar: ${json.swing.count} aanbevelingen (${json.swing.source}), ${json.daytrade.count} daytrade-setups, ${json.exits.triggered} exit-alert(s), ${json.paper.actions} paper-actie(s).`
       );
     } catch {
       setScanStatus("Scan mislukt");
@@ -245,6 +253,88 @@ export default function InstellingenPage() {
               onChange={(e) => update("only_binance_listed", e.target.checked)}
             />
             Alleen Binance-listed coins
+          </label>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-slate-400">Paper Lab</h2>
+        <p className="mb-3 text-xs text-slate-500">
+          Elke verstuurde alert wordt automatisch een simulatie-trade. Geen echte orders, alleen publieke prijzen.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Paper-inzet per trade ($)">
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={settings.paper_default_size_usd}
+              onChange={(e) => update("paper_default_size_usd", Number(e.target.value))}
+            />
+          </Field>
+          <Field label="Max. open paper-trades">
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={settings.paper_max_open_trades}
+              onChange={(e) => update("paper_max_open_trades", Number(e.target.value))}
+            />
+          </Field>
+          <Field label="Max. nieuwe paper-trades per dag">
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={settings.paper_max_per_day}
+              onChange={(e) => update("paper_max_per_day", Number(e.target.value))}
+            />
+          </Field>
+          <Field label="Fees per kant (bps, 10 = 0,10%)">
+            <input
+              className="input"
+              type="number"
+              min={0}
+              value={settings.paper_fees_bps}
+              onChange={(e) => update("paper_fees_bps", Number(e.target.value))}
+            />
+          </Field>
+          <Field label="Slippage (bps)">
+            <input
+              className="input"
+              type="number"
+              min={0}
+              value={settings.paper_slippage_bps}
+              onChange={(e) => update("paper_slippage_bps", Number(e.target.value))}
+            />
+          </Field>
+          <Field label="Auto-expire daytrade (uren)">
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={settings.paper_auto_expire_hours_daytrade}
+              onChange={(e) => update("paper_auto_expire_hours_daytrade", Number(e.target.value))}
+            />
+          </Field>
+          <Field label="Auto-expire swing (dagen)">
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={settings.paper_auto_expire_days_swing}
+              onChange={(e) => update("paper_auto_expire_days_swing", Number(e.target.value))}
+            />
+          </Field>
+        </div>
+        <div className="mt-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={settings.paper_use_next_candle_close}
+              onChange={(e) => update("paper_use_next_candle_close", e.target.checked)}
+            />
+            Vul tegen live prijs bij fill i.p.v. exacte signaalprijs (aanbevolen)
           </label>
         </div>
       </div>
