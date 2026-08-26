@@ -17,9 +17,13 @@ trade op Binance te openen.
   uitleg in gewoon Nederlands waarom hij (niet) interessant is.
 - **Daytrade** — alleen setups met DaytradeScore ≥ 72 én R/R ≥ 1.8, met entry/SL/TP1/TP2 en
   een "wanneer NIET nemen"-sectie. Actieve posities worden bijgehouden met live PnL.
+- **Paper Lab** — elke Telegram-alert wordt automatisch een gesimuleerde ("paper") trade, zodat
+  je kunt zien hoe signalen écht gepresteerd zouden hebben — inclusief de signalen die je niet
+  live nam. Zie [Paper Lab](#paper-lab-simulatie-geen-live-trading) hieronder.
 - **Alerts** — geschiedenis van alle meldingen, cooldown-regels, testknop.
 - **Watchlist** — handmatig coins toevoegen + automatisch gevonden kleinere coins met potentie.
-- **Instellingen** — Telegram/ntfy, scan-intervallen, market-cap-filters, risk appetite.
+- **Instellingen** — Telegram/ntfy, scan-intervallen, market-cap-filters, risk appetite,
+  Paper Lab-parameters (inzet, fees, slippage, limieten).
 
 ## 1. Installeren
 
@@ -93,6 +97,46 @@ Ga naar **Instellingen** of **Alerts** en klik op **"Stuur testmelding"**. Als T
 ntfy correct zijn ingesteld, krijg je binnen enkele seconden een bericht met een knop die
 doorlinkt naar Binance.
 
+## Paper Lab (simulatie, geen live trading)
+
+Paper Lab bootst na wat er zou zijn gebeurd als je élk signaal van de app als trade had genomen
+— puur op basis van publieke prijzen, zonder ooit een echte order te plaatsen en zonder
+API-keys met handelsrechten.
+
+**Hoe het werkt:**
+
+1. Elke keer dat de app een Telegram/ntfy-alert stuurt (swing-pick, daytrade-setup, of een
+   exit zoals TP1/TP2/stop/thesis-kapot), loopt dat via `sendAlertAndPaperTrade()`
+   (`lib/paperTrade.ts`). Die functie stuurt éérst de echte melding, en registreert daarna
+   altijd een paper-trade-actie — openen, updaten, of overslaan met reden.
+2. **Openen** (swing-pick / daytrade-setup): de paper-trade vult tegen de actuele live prijs
+   (instelbaar, staat voor "volgende candle"-benadering), met slippage en fees verrekend.
+   Ontbreken SL/TP (kan gebeuren bij oudere data)? Dan wordt er nooit een nep-niveau verzonnen
+   — de trade krijgt status `skipped` met reden `missing_sl_tp`.
+3. **Beheren**: een aparte achtergrondjob (`jobs/scan-paper.ts`, elke 45s) checkt alle open
+   paper-trades tegen recente candle-highs/lows. Raakt een candle zowel de SL als de TP, dan
+   wint de SL altijd (worst-case-aanname, staat letterlijk zo in de UI). TP1 sluit 50% en zet
+   de stop naar break-even; TP2/stop/thesis-kapot/expire sluiten de rest.
+4. **Sluiten via een echte exit-alert**: als je een setup ook live had genomen en de exit-scan
+   stuurt een TP/stop-melding, wordt dezelfde paper-positie bijgewerkt — er wordt nooit een
+   tweede, dubbele paper-trade geopend voor een pair die al loopt.
+5. Elke actie stuurt een kort vervolgbericht naar Telegram/ntfy ("Paper trade geopend: ...",
+   "Paper trade gesloten: WIN +1.9R / +$82 — Reden: TP2 geraakt").
+
+**Anti-spam / limieten** (instelbaar bij Instellingen → Paper Lab): geen dubbele open positie op
+dezelfde pair+bron, standaard max. 15 open paper-trades tegelijk, max. 20 nieuwe per dag. Zit je
+aan een limiet? De échte Telegram-melding gaat gewoon door, alleen de paper-trade krijgt status
+`skipped`.
+
+**Bestaande alerts alsnog verwerken**: klik op **"Backfill paper trades vanaf alerts"** op de
+Paper Lab-pagina om alerts van vóór deze feature alsnog om te zetten in paper-trades (zonder
+opnieuw Telegram/ntfy te versturen).
+
+**Belangrijke beperking, bewust zo:** Paper Lab is een simulatie op basis van periodieke
+candle-checks (geen echte streaming orderbook), dus fills wijken af van wat een echte order op
+Binance zou doen door slippage, fees en het feit dat we op vaste intervallen pollen i.p.v.
+tick-voor-tick. Zie het als een realistische benadering, geen exacte backtest.
+
 ## Architectuur (kort)
 
 - **Next.js 14 App Router + TypeScript + Tailwind** — frontend en API-routes in één project.
@@ -125,7 +169,9 @@ npm test
 ```
 
 Unit tests voor de SwingScore-berekening (inclusief strafpunten), de DaytradeScore/R:R-logica,
-en de alert-cooldown/dagmaximum-regels.
+de alert-cooldown/dagmaximum-regels, en de Paper Lab-engine (alert → paper-trade, worst-case
+SL-vóór-TP in dezelfde candle, TP1-partial + break-even, geen dubbele open positie, fees/
+slippage-verrekening).
 
 ## Belangrijke beperkingen (bewust)
 
