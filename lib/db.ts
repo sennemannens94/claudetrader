@@ -126,7 +126,9 @@ CREATE TABLE IF NOT EXISTS settings (
   include_btc BOOLEAN DEFAULT 1,
   risk_appetite TEXT DEFAULT 'normaal',
   daytrade_enabled BOOLEAN DEFAULT 1,
-  only_binance_listed BOOLEAN DEFAULT 0
+  only_binance_listed BOOLEAN DEFAULT 0,
+  swing_scan_lock_until TEXT,
+  daytrade_scan_lock_until TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_recommendation_created ON recommendation(created_at);
@@ -136,6 +138,18 @@ CREATE INDEX IF NOT EXISTS idx_alert_type_ref ON alert(type, ref_symbol);
 `;
 
 db.exec(SCHEMA);
+
+// Lichte, idempotente migratie voor kolommen die na de eerste release zijn toegevoegd aan een
+// tabel die `CREATE TABLE IF NOT EXISTS` niet meer aanraakt op een bestaand databasebestand.
+function ensureColumn(table: string, columnDef: string) {
+  const columnName = columnDef.trim().split(/\s+/)[0];
+  const existing = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!existing.some((c) => c.name === columnName)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${columnDef}`);
+  }
+}
+ensureColumn("settings", "swing_scan_lock_until TEXT");
+ensureColumn("settings", "daytrade_scan_lock_until TEXT");
 
 db.prepare(
   `INSERT OR IGNORE INTO settings (id) VALUES (1)`

@@ -8,6 +8,7 @@ interface ActivePositionRow {
   id: string;
   pair: string;
   kind: string;
+  setup_id: string | null;
   entry: number;
   stop_loss: number;
   take_profit_1: number;
@@ -86,6 +87,17 @@ export async function runExitScan(): Promise<{ checked: number; triggered: numbe
         closedAt: finalStatus === "actief" ? null : new Date().toISOString(),
         id: pos.id,
       });
+
+      // Zet de bijbehorende daytrade_setup-rij op dezelfde status. Bij een echte sluiting (stop/
+      // TP2/thesis-kapot) haalt dit de pair uit TRACKED_STATUSES, zodat de daytrade-scanner er
+      // later weer een verse "nieuw"-suggestie voor mag tonen i.p.v. hem voorgoed te blokkeren.
+      if (pos.kind === "daytrade" && pos.setup_id) {
+        db.prepare(`UPDATE daytrade_setup SET status = @status, updated_at = @now WHERE id = @id`).run({
+          status: newStatus,
+          now: new Date().toISOString(),
+          id: pos.setup_id,
+        });
+      }
 
       if (result.sent) triggered++;
     }

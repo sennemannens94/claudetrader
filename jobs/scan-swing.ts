@@ -5,15 +5,37 @@ import { explainRecommendation } from "@/lib/explain";
 import { getSettings } from "@/lib/settings";
 import { binanceSpotUrl } from "@/lib/binance";
 import { sendAlert } from "@/lib/notify";
+import { acquireScanLock, releaseScanLock } from "@/lib/scanLock";
 
 const STRONG_RECOMMENDATION_THRESHOLD = 80;
 const APP_URL = process.env.APP_URL || "http://localhost:3000";
+const LOCK_TTL_MS = 90_000;
 
 /**
  * Ververst de swing-aanbevelingen: bouwt het coin-universum, scoort elke coin,
  * schrijft de resultaten weg en stuurt SWING_PICK-alerts voor sterke picks.
+ *
+ * De cron-tick en de on-demand scan vanuit /api/recommendations kunnen elkaar overlappen — in
+ * Next.js dev-mode kunnen dat zelfs losse module-instanties zijn. De lock loopt daarom via de
+ * settings-tabel i.p.v. een in-memory vlag: als een andere scan al bezig is, wordt het bestaande
+ * aantal aanbevelingen teruggegeven i.p.v. dubbel werk (en dubbele alerts) te veroorzaken.
  */
 export async function runSwingScan(): Promise<{ count: number; source: string }> {
+  if (!acquireScanLock("swing", LOCK_TTL_MS)) {
+    const existing = db.prepare(`SELECT COUNT(*) AS c, MAX(source) AS source FROM recommendation`).get() as {
+      c: number;
+      source: string | null;
+    };
+    return { count: existing.c, source: existing.source ?? "live" };
+  }
+  try {
+    return await runSwingScanInner();
+  } finally {
+    releaseScanLock("swing");
+  }
+}
+
+async function runSwingScanInner(): Promise<{ count: number; source: string }> {
   const settings = getSettings();
   const universe = await buildCoinUniverse(settings);
 
