@@ -1,0 +1,43 @@
+{
+  "name": "crypto-radar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Persoonlijke crypto-commandocentrale: aanbevelingen, daytrade-setups en Telegram/ntfy-meldingen met links naar Binance. Geen financieel advies, plaatst nooit orders.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:init": "tsx lib/initDb.ts"
+  },
+  "dependencies": {
+    "next": "14.2.15",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "better-sqlite3": "^11.3.0",
+    "node-cron": "^3.0.3",
+    "recharts": "^2.12.7",
+    "zod": "^3.23.8",
+    "date-fns": "^3.6.0"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "eslint-config-next": "14.2.15",
+    "typescript": "^5.5.4",
+    "@types/node": "^20.14.15",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node-cron": "^3.0.11",
+    "tailwindcss": "^3.4.10",
+    "postcss": "^8.4.41",
+    "autoprefixer": "^10.4.20",
+    "vitest": "^2.0.5",
+    "tsx": "^4.16.5"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  }
+}
