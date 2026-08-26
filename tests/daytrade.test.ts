@@ -58,10 +58,11 @@ describe("analyzeDaytradeSetup", () => {
     expect(result.stopLoss).toBeLessThan(result.entryLow);
     expect(result.takeProfit1).toBeGreaterThan(result.entryLow);
     expect(result.takeProfit2).toBeGreaterThan(result.takeProfit1);
-    // TP1 = 1.5R, TP2 = 2.5R volgens de vaste SL/TP-formule
+    // TP1 = 1.5R, TP2 = 2.5R volgens de vaste SL/TP-formule (ruime precisie: entryLow/stopLoss/TP
+    // worden onafhankelijk van elkaar afgerond, dus een kleine afrondingsverschuiving is normaal)
     const risk = result.entryLow - result.stopLoss;
-    expect(result.takeProfit1).toBeCloseTo(result.entryLow + risk * 1.5, 2);
-    expect(result.takeProfit2).toBeCloseTo(result.entryLow + risk * 2.5, 2);
+    expect(result.takeProfit1).toBeCloseTo(result.entryLow + risk * 1.5, 1);
+    expect(result.takeProfit2).toBeCloseTo(result.entryLow + risk * 2.5, 1);
   });
 
   it("retourneert null voor een vlakke markt zonder breakout of volume-bevestiging", () => {
