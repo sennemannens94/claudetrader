@@ -4,6 +4,7 @@ import { logError } from "@/lib/logger";
 import { runSwingScan } from "./scan-swing";
 import { runDaytradeScan } from "./scan-daytrade";
 import { runExitScan } from "./scan-exits";
+import { runPaperScan } from "./scan-paper";
 
 let started = false;
 
@@ -61,7 +62,17 @@ export function startBackgroundJobs() {
     }
   });
 
-  log("achtergrond-jobs gestart (swing, daytrade, exits)");
+  // Paper-engine tick: elke 45 seconden, checkt alle open paper-trades tegen recente candles
+  cron.schedule("*/45 * * * * *", async () => {
+    try {
+      const result = await runPaperScan();
+      if (result.actions > 0) log(`paper-scan: ${result.actions} actie(s) op ${result.checked} open paper-trades`);
+    } catch (err) {
+      logError("paper-scan", err);
+    }
+  });
+
+  log("achtergrond-jobs gestart (swing, daytrade, exits, paper)");
 
   // Directe eerste run zodat het dashboard bij opstart al data heeft
   runSwingScan().catch((err) => logError("initiele swing-scan", err));

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getSpotPrice, binanceSpotUrl } from "@/lib/binance";
-import { sendAlert, type AlertType } from "@/lib/notify";
+import type { AlertType } from "@/lib/notify";
+import { sendAlertAndPaperTrade } from "@/lib/paperTrade";
 
 const APP_URL = process.env.APP_URL || "http://localhost:3000";
 
@@ -62,7 +63,7 @@ export async function runExitScan(): Promise<{ checked: number; triggered: numbe
     }
 
     if (newStatus && alertType) {
-      const result = await sendAlert({
+      const result = await sendAlertAndPaperTrade({
         type: alertType,
         refSymbol: pos.pair,
         title,

@@ -3,7 +3,7 @@ import { getAllTickers24h, getKlines, binanceSpotUrl } from "@/lib/binance";
 import { analyzeDaytradeSetup } from "@/lib/daytrade";
 import { isStable } from "@/lib/coingecko";
 import { getSettings } from "@/lib/settings";
-import { sendAlert } from "@/lib/notify";
+import { sendAlertAndPaperTrade } from "@/lib/paperTrade";
 import { DEMO_DAYTRADE_SETUPS } from "@/lib/demoData";
 import { acquireScanLock, releaseScanLock } from "@/lib/scanLock";
 
@@ -80,7 +80,16 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
 
   const now = new Date().toISOString();
   let written = 0;
-  const freshSetups: { pair: string; score: number; rr: number; entryLow: number; why: string }[] = [];
+  const freshSetups: {
+    pair: string;
+    score: number;
+    rr: number;
+    entryLow: number;
+    stopLoss: number;
+    takeProfit1: number;
+    takeProfit2: number;
+    why: string;
+  }[] = [];
   const checkedPairs: string[] = [];
 
   for (const ticker of candidates) {
@@ -127,7 +136,16 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
         updatedAt: now,
       });
       written++;
-      freshSetups.push({ pair: ticker.symbol, score: analysis.score, rr: analysis.rr, entryLow: analysis.entryLow, why });
+      freshSetups.push({
+        pair: ticker.symbol,
+        score: analysis.score,
+        rr: analysis.rr,
+        entryLow: analysis.entryLow,
+        stopLoss: analysis.stopLoss,
+        takeProfit1: analysis.takeProfit1,
+        takeProfit2: analysis.takeProfit2,
+        why,
+      });
     } catch {
       // sla dit paar over bij een tijdelijke fout (rate limit, netwerk) en ga door met de rest
       continue;
@@ -154,15 +172,19 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
   freshSetups.sort((a, b) => b.score - a.score);
   for (const setup of freshSetups.slice(0, 3)) {
     const baseAsset = setup.pair.replace("USDT", "");
-    await sendAlert({
+    await sendAlertAndPaperTrade({
       type: "DAYTRADE_SETUP",
       refSymbol: setup.pair,
       title: `Daytrade-setup: ${setup.pair}`,
       reasonShort: `DaytradeScore ${setup.score}/100, R/R ${setup.rr}. ${setup.why}`,
       price: setup.entryLow,
       entry: setup.entryLow,
+      stopLoss: setup.stopLoss,
+      takeProfit1: setup.takeProfit1,
+      takeProfit2: setup.takeProfit2,
       binanceUrl: binanceSpotUrl(baseAsset),
       detailUrl: `${APP_URL}/daytrade`,
+      score: setup.score,
     });
   }
 

@@ -4,7 +4,7 @@ import { computeRisk, computeSwingScore } from "@/lib/scoring";
 import { explainRecommendation } from "@/lib/explain";
 import { getSettings } from "@/lib/settings";
 import { binanceSpotUrl } from "@/lib/binance";
-import { sendAlert } from "@/lib/notify";
+import { sendAlertAndPaperTrade } from "@/lib/paperTrade";
 import { acquireScanLock, releaseScanLock } from "@/lib/scanLock";
 
 const STRONG_RECOMMENDATION_THRESHOLD = 80;
@@ -138,14 +138,27 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
   const strongPicks = worthShowing.filter((r) => r.score >= STRONG_RECOMMENDATION_THRESHOLD).slice(0, 5);
   for (const pick of strongPicks) {
     if (!pick.coin.binanceSymbol) continue;
-    await sendAlert({
+    // Swing-aanbevelingen hebben van zichzelf alleen een invalidatieniveau; voor de paper-engine
+    // (en het Telegram-bericht) leiden we daaruit SL/TP1/TP2 af met dezelfde 1.5R/2.5R-conventie
+    // als bij daytrade, zodat elk signaal een volwaardige paper-trade kan worden.
+    const stopLoss = pick.invalidationPrice;
+    const risk = pick.coin.price - stopLoss;
+    const takeProfit1 = risk > 0 ? pick.coin.price + risk * 1.5 : undefined;
+    const takeProfit2 = risk > 0 ? pick.coin.price + risk * 2.5 : undefined;
+
+    await sendAlertAndPaperTrade({
       type: "SWING_PICK",
       refSymbol: pick.coin.symbol,
       title: `Sterke swing-pick: ${pick.coin.name} (${pick.coin.symbol})`,
       reasonShort: `SwingScore ${pick.score}/100 — ${pick.explanation.pluses[0] ?? "sterke technische/fundamentele combinatie"}.`,
       price: pick.coin.price,
+      stopLoss: risk > 0 ? stopLoss : undefined,
+      takeProfit1,
+      takeProfit2,
       binanceUrl: binanceSpotUrl(pick.coin.symbol),
       detailUrl: `${APP_URL}/aanbevelingen`,
+      category: pick.coin.category,
+      score: pick.score,
     });
   }
 
