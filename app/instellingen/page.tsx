@@ -35,23 +35,30 @@ export default function InstellingenPage() {
     setSettings((s) => (s ? { ...s, [key]: value } : s));
   }
 
-  async function save() {
-    if (!settings) return;
-    setSaving(true);
-    setSaveStatus(null);
+  async function persistSettings(): Promise<boolean> {
+    if (!settings) return false;
     try {
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
-      if (!res.ok) throw new Error("opslaan mislukt");
-      setSaveStatus("Opgeslagen ✓ (herstart de dev-server om nieuwe scan-intervallen toe te passen)");
-    } catch (err) {
-      setSaveStatus(err instanceof Error ? err.message : "Opslaan mislukt");
-    } finally {
-      setSaving(false);
+      return res.ok;
+    } catch {
+      return false;
     }
+  }
+
+  async function save() {
+    setSaving(true);
+    setSaveStatus(null);
+    const ok = await persistSettings();
+    setSaveStatus(
+      ok
+        ? "Opgeslagen ✓ (herstart de dev-server om nieuwe scan-intervallen toe te passen)"
+        : "Opslaan mislukt"
+    );
+    setSaving(false);
   }
 
   async function runManualScan() {
@@ -68,11 +75,23 @@ export default function InstellingenPage() {
   }
 
   async function sendTest() {
-    setTestStatus("bezig...");
+    setTestStatus("instellingen opslaan...");
+    const saved = await persistSettings();
+    if (!saved) {
+      setTestStatus("Mislukt: kon instellingen niet opslaan vóór het testen");
+      return;
+    }
+    setTestStatus("testmelding versturen...");
     try {
       const res = await fetch("/api/alerts/test", { method: "POST" });
       const json = await res.json();
-      setTestStatus(json.ok ? "Testmelding verstuurd ✓" : `Mislukt: ${json.reason}`);
+      if (!json.ok) {
+        setTestStatus(`Mislukt: ${json.reason}`);
+      } else if (json.warning) {
+        setTestStatus(`Deels verstuurd — let op: ${json.warning}`);
+      } else {
+        setTestStatus("Testmelding verstuurd ✓ (Telegram + ntfy)");
+      }
     } catch {
       setTestStatus("Mislukt: netwerkfout");
     }

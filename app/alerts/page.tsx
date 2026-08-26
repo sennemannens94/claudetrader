@@ -28,7 +28,13 @@ export default function AlertsPage() {
     try {
       const res = await fetch("/api/alerts/test", { method: "POST" });
       const json = await res.json();
-      setTestStatus(json.ok ? "Testmelding verstuurd ✓" : `Mislukt: ${json.reason}`);
+      if (!json.ok) {
+        setTestStatus(`Mislukt: ${json.reason}`);
+      } else if (json.warning) {
+        setTestStatus(`Deels verstuurd — let op: ${json.warning}`);
+      } else {
+        setTestStatus("Testmelding verstuurd ✓ (Telegram + ntfy)");
+      }
       load();
     } catch {
       setTestStatus("Mislukt: netwerkfout");

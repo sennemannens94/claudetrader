@@ -1,5 +1,6 @@
 import { db, newId } from "./db";
 import { getSettings } from "./settings";
+import { logError } from "./logger";
 
 export type AlertType =
   | "SWING_PICK"
@@ -62,9 +63,12 @@ function dailyNonExitCount(): number {
   return row.cnt;
 }
 
+// Platte tekst i.p.v. Markdown: coin-symbolen en Binance-URL's bevatten vaak underscores
+// (bv. BTC_USDT), en Telegram's Markdown-parser gooit dan een 400 "can't parse entities" -
+// dat deed elke melding tot nu toe stil falen. Plain text is robuust voor elke coinnaam/URL.
 function formatMessage(payload: AlertPayload): string {
   const lines: string[] = [];
-  lines.push(`*${payload.title}*`);
+  lines.push(payload.title.toUpperCase());
   lines.push(payload.reasonShort);
   lines.push(`Prijs nu: $${payload.price}`);
   if (payload.entry !== undefined) lines.push(`Entry: $${payload.entry}`);
@@ -75,7 +79,7 @@ function formatMessage(payload: AlertPayload): string {
   lines.push(`Trade openen: ${payload.binanceUrl}`);
   if (payload.detailUrl) lines.push(`Details: ${payload.detailUrl}`);
   lines.push("");
-  lines.push("_Geen financieel advies. De app plaatst geen orders._");
+  lines.push("Geen financieel advies. De app plaatst geen orders.");
   return lines.join("\n");
 }
 
@@ -89,7 +93,6 @@ async function sendTelegram(token: string, chatId: string, text: string, binance
     body: JSON.stringify({
       chat_id: chatId,
       text,
-      parse_mode: "Markdown",
       disable_web_page_preview: true,
       reply_markup: { inline_keyboard: inlineKeyboard },
     }),
@@ -120,6 +123,8 @@ export interface SendAlertResult {
   sent: boolean;
   reason?: string;
   alertId?: string;
+  /** Gezet als het overall wel "sent" is, maar één van de geconfigureerde kanalen alsnog faalde. */
+  partialFailure?: string;
 }
 
 /** Stuurt een alert met respect voor cooldowns en het dagelijkse maximum. Exit-alerts negeren het dagmaximum. */
@@ -144,7 +149,9 @@ export async function sendAlert(payload: AlertPayload): Promise<SendAlertResult>
       await sendTelegram(settings.telegram_bot_token, settings.telegram_chat_id, text, payload.binanceUrl, payload.detailUrl);
       sentTelegram = true;
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      errors.push(`Telegram: ${message}`);
+      logError(`notify:telegram (${payload.type}/${payload.refSymbol})`, err);
     }
   }
 
@@ -153,7 +160,9 @@ export async function sendAlert(payload: AlertPayload): Promise<SendAlertResult>
       await sendNtfy(settings.ntfy_topic, payload.title, text, payload.binanceUrl);
       sentNtfy = true;
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      errors.push(`ntfy: ${message}`);
+      logError(`notify:ntfy (${payload.type}/${payload.refSymbol})`, err);
     }
   }
 
@@ -184,5 +193,9 @@ export async function sendAlert(payload: AlertPayload): Promise<SendAlertResult>
     };
   }
 
-  return { sent: true, alertId: id };
+  return {
+    sent: true,
+    alertId: id,
+    partialFailure: errors.length > 0 ? errors.join("; ") : undefined,
+  };
 }

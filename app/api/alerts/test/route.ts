@@ -19,5 +19,5 @@ export async function POST(request: Request) {
   if (!result.sent) {
     return NextResponse.json({ ok: false, reason: result.reason }, { status: 400 });
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, warning: result.partialFailure });
 }
