@@ -1,0 +1,6 @@
+# better-sqlite3 heeft een binding.gyp zonder eigen "install"-script, waardoor npm altijd
+# probeert te compileren via node-gyp — ook al staat er al een kant-en-klare linux-x64
+# prebuild in het package. Zonder Python/een C-compiler faalt die compile-poging keihard en
+# breekt de hele build. Deze packages toevoegen laat node-gyp gewoon slagen (klein, snel).
+[phases.setup]
+nixPkgs = ["...", "python3", "gcc", "gnumake"]
