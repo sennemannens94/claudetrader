@@ -97,6 +97,56 @@ Ga naar **Instellingen** of **Alerts** en klik op **"Stuur testmelding"**. Als T
 ntfy correct zijn ingesteld, krijg je binnen enkele seconden een bericht met een knop die
 doorlinkt naar Binance.
 
+## 7. Altijd aan: deployen naar Railway
+
+Met `npm run dev` op je eigen pc werkt alles alleen zolang die pc en dat terminalvenster aan
+staan. Voor 24/7 scans en meldingen zonder dat je eigen pc aan hoeft te staan, kun je de app
+gratis/goedkoop hosten op [Railway](https://railway.app) — geen Linux/SSH-kennis nodig, bijna
+alles gaat via klikken in hun dashboard.
+
+**Wat je zelf moet doen** (dit kan niemand anders voor je doen, ook een AI niet — accounts
+aanmaken en betaalgegevens invullen doe je altijd zelf):
+
+1. **GitHub-account** (gratis, als je die nog niet hebt): [github.com](https://github.com) →
+   Sign up. Maak daarna een nieuwe, **lege** repository aan (geen README/`.gitignore`
+   aanvinken tijdens het aanmaken) en geef die een naam, bijv. `crypto-radar`.
+2. Geef mij de repository-URL (iets als `https://github.com/jouwnaam/crypto-radar.git`) — dan
+   push ik de code ernaartoe.
+3. **Railway-account**: ga naar [railway.app](https://railway.app) → Login → "Login with
+   GitHub" (makkelijkst, één klik, geen apart wachtwoord).
+4. **Nieuw project**: "New Project" → "Deploy from GitHub repo" → kies je `crypto-radar`-repo.
+   Railway herkent automatisch dat het een Node.js/Next.js-project is.
+5. **Volume toevoegen** (zodat je database een herstart/redeploy overleeft): open je service →
+   tab **Volumes** → "New Volume" → mount path `/data`.
+6. **Environment variables** instellen (tab **Variables**, "Raw Editor" is het snelst — plak dit
+   en pas de waarden aan):
+   ```
+   DATABASE_FILE=/data/crypto-radar.db
+   ENABLE_BACKGROUND_JOBS=true
+   APP_BASIC_AUTH_USER=jouw-gebruikersnaam
+   APP_BASIC_AUTH_PASSWORD=verzin-een-sterk-wachtwoord
+   TELEGRAM_BOT_TOKEN=
+   TELEGRAM_CHAT_ID=
+   NTFY_TOPIC=
+   ```
+   `APP_BASIC_AUTH_USER`/`_PASSWORD` zijn belangrijk: zonder die twee is je dashboard (met je
+   Telegram-token en trading-signalen) voor **iedereen met de link** zichtbaar, want de app
+   krijgt straks een publieke URL. Telegram-gegevens mag je hier leeg laten en later gewoon via
+   de Instellingen-pagina in de app zelf invullen.
+7. Railway bouwt en start de app automatisch. Ga naar **Settings** → **Networking** → "Generate
+   Domain" om een publieke `*.up.railway.app`-URL te krijgen.
+8. Zet die URL als waarde van `APP_URL` in de Variables-tab (zodat Telegram-berichten naar de
+   juiste "bekijk in app"-link linken), en wacht op de automatische redeploy.
+9. Open de URL, log in met je basic-auth gebruikersnaam/wachtwoord, en vul (als je dat nog niet
+   als variabele deed) je Telegram-gegevens in bij **Instellingen**.
+
+**Kosten**: Railway's Hobby-plan werkt met een klein maandelijks gebruikstegoed (rond de $5); een
+app zo klein als deze (één lichte Node-server, sqlite, geen zware taken) blijft daar ruim
+onder. Check zelf de actuele prijzen op railway.app/pricing voor de laatste stand.
+
+**Updates uitrollen**: zodra de GitHub-repo gekoppeld is, deploy Railway automatisch opnieuw bij
+elke `git push` naar je main-branch.
+
 ## Paper Lab (simulatie, geen live trading)
 
 Paper Lab bootst na wat er zou zijn gebeurd als je élk signaal van de app als trade had genomen
