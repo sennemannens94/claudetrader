@@ -41,6 +41,8 @@ export interface AlertPayload {
   /** Extra context voor de paper-trade-engine (niet gebruikt door sendAlert zelf). */
   category?: string;
   score?: number;
+  /** Hoe presteerden vergelijkbare signalen tot nu toe écht, op basis van gesloten paper-trades. */
+  historicalConfidence?: { sampleSize: number; winRatePct: number | null; sufficientData: boolean };
 }
 
 function isOnCooldown(type: AlertType, refSymbol: string): boolean {
@@ -79,6 +81,12 @@ function formatMessage(payload: AlertPayload): string {
   if (payload.takeProfit1 !== undefined) lines.push(`TP1: $${payload.takeProfit1}`);
   if (payload.takeProfit2 !== undefined) lines.push(`TP2: $${payload.takeProfit2}`);
   if (payload.sellAdvice) lines.push(`Actie: ${payload.sellAdvice}`);
+  const hc = payload.historicalConfidence;
+  if (hc && hc.sufficientData) {
+    lines.push(`Historische winrate dit type signaal: ${Math.round(hc.winRatePct!)}% (${hc.sampleSize} trades)`);
+  } else if (hc && hc.sampleSize >= 3) {
+    lines.push(`Nog te weinig paper-trade-historie voor een betrouwbare winrate (${hc.sampleSize} trades).`);
+  }
   lines.push(`Trade openen: ${payload.binanceUrl}`);
   if (payload.detailUrl) lines.push(`Details: ${payload.detailUrl}`);
   lines.push("");
@@ -86,9 +94,22 @@ function formatMessage(payload: AlertPayload): string {
   return lines.join("\n");
 }
 
+// Telegram weigert het HELE bericht (niet alleen de knop) als een inline-keyboard-URL niet
+// publiek resolvbaar is — "localhost" wordt afgewezen met "Wrong HTTP URL". Zolang APP_URL nog
+// niet naar een echte publieke deployment wijst, laten we de "Bekijk in app"-knop dus gewoon weg
+// i.p.v. dat elk swing-pick/daytrade-signaal stilzwijgend faalt op Telegram.
+function isPubliclyReachable(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return hostname !== "localhost" && hostname !== "127.0.0.1" && hostname !== "0.0.0.0";
+  } catch {
+    return false;
+  }
+}
+
 async function sendTelegram(token: string, chatId: string, text: string, binanceUrl: string, detailUrl?: string) {
   const inlineKeyboard: { text: string; url: string }[][] = [[{ text: "Trade openen op Binance", url: binanceUrl }]];
-  if (detailUrl) inlineKeyboard.push([{ text: "Bekijk in app", url: detailUrl }]);
+  if (detailUrl && isPubliclyReachable(detailUrl)) inlineKeyboard.push([{ text: "Bekijk in app", url: detailUrl }]);
 
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",

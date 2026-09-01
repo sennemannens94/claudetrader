@@ -178,6 +178,18 @@ dezelfde pair+bron, standaard max. 15 open paper-trades tegelijk, max. 20 nieuwe
 aan een limiet? De échte Telegram-melding gaat gewoon door, alleen de paper-trade krijgt status
 `skipped`.
 
+**Feedback loop — trackrecord op elk signaal**: `lib/paperStats.ts`'s `getHistoricalConfidence()`
+zoekt bij elke nieuwe aanbeveling/setup op hoe vergelijkbare signalen tot nu toe écht presteerden
+(gesloten paper-trades, gebundeld op categorie voor swing en op score-drempel voor daytrade —
+dezelfde bundeling als het Rapport-tabblad). Bij ≥ 8 gesloten trades in die bundel verschijnt een
+"trackrecord: 67% winrate (9)"-badge op de Aanbevelingen/Daytrade-kaart én een regel in het
+Telegram-bericht; bij minder wordt het cijfer nergens als betrouwbaar gepresenteerd. Dit
+**annoteert** signalen, het **onderdrukt ze niet** — met nog maar een paar uur/dagen historie zou
+automatisch filteren op ruis reageren, en een categorie onderdrukken zou hem ook de kans ontnemen
+om ooit weer boven de drempel te komen (er komt dan immers geen nieuwe data meer bij). Zodra er
+weken aan echte trades staan, is een instelbare drempel om alerts te onderdrukken een logische
+volgende stap.
+
 **Bestaande alerts alsnog verwerken**: klik op **"Backfill paper trades vanaf alerts"** op de
 Paper Lab-pagina om alerts van vóór deze feature alsnog om te zetten in paper-trades (zonder
 opnieuw Telegram/ntfy te versturen).

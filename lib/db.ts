@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS recommendation (
   binance_futures BOOLEAN DEFAULT 0,
   score_breakdown TEXT,
   source TEXT NOT NULL DEFAULT 'live',
+  historical_win_rate_pct REAL,
+  historical_sample_size INTEGER,
   created_at TEXT NOT NULL
 );
 
@@ -70,6 +72,8 @@ CREATE TABLE IF NOT EXISTS daytrade_setup (
   avoid_when TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'nieuw',
   source TEXT NOT NULL DEFAULT 'live',
+  historical_win_rate_pct REAL,
+  historical_sample_size INTEGER,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -206,8 +210,15 @@ db.exec(SCHEMA);
 function ensureColumn(table: string, columnDef: string) {
   const columnName = columnDef.trim().split(/\s+/)[0];
   const existing = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  if (!existing.some((c) => c.name === columnName)) {
+  if (existing.some((c) => c.name === columnName)) return;
+  try {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${columnDef}`);
+  } catch (err) {
+    // Vitest draait elk testbestand in een eigen worker die dit bestand apart importeert; meerdere
+    // workers kunnen dezelfde kolom bijna gelijktijdig proberen toe te voegen aan hetzelfde
+    // sqlite-bestand. Die race is onschadelijk (het eindresultaat is toch dat de kolom bestaat),
+    // dus alleen deze specifieke fout negeren we.
+    if (!(err instanceof Error) || !err.message.includes("duplicate column name")) throw err;
   }
 }
 ensureColumn("settings", "swing_scan_lock_until TEXT");
@@ -221,6 +232,10 @@ ensureColumn("settings", "paper_slippage_bps REAL DEFAULT 5");
 ensureColumn("settings", "paper_use_next_candle_close BOOLEAN DEFAULT 1");
 ensureColumn("settings", "paper_auto_expire_hours_daytrade REAL DEFAULT 12");
 ensureColumn("settings", "paper_auto_expire_days_swing REAL DEFAULT 14");
+ensureColumn("recommendation", "historical_win_rate_pct REAL");
+ensureColumn("recommendation", "historical_sample_size INTEGER");
+ensureColumn("daytrade_setup", "historical_win_rate_pct REAL");
+ensureColumn("daytrade_setup", "historical_sample_size INTEGER");
 
 db.prepare(
   `INSERT OR IGNORE INTO settings (id) VALUES (1)`

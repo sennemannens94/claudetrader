@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CategoryBadge, RiskBadge, ScoreBadge, SourceBadge } from "./Badges";
+import { CategoryBadge, RiskBadge, ScoreBadge, SourceBadge, TrackRecordBadge } from "./Badges";
 
 export interface RecommendationDTO {
   id: string;
@@ -27,6 +27,8 @@ export interface RecommendationDTO {
   binanceFutures: boolean;
   scoreBreakdown: { label: string; points: number; max: number }[];
   source: string;
+  historicalWinRatePct: number | null;
+  historicalSampleSize: number | null;
 }
 
 function fmtUsd(n: number, small = false): string {
@@ -94,6 +96,7 @@ export default function CoinCard({ rec }: { rec: RecommendationDTO }) {
             <ScoreBadge score={rec.swingScore} />
             <RiskBadge risk={rec.risk} />
             <CategoryBadge category={rec.category} />
+            <TrackRecordBadge winRatePct={rec.historicalWinRatePct} sampleSize={rec.historicalSampleSize} />
             {rec.confidence === "laag" && (
               <span
                 className="badge bg-warn/20 text-warn"

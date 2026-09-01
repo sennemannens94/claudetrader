@@ -19,6 +19,8 @@ interface DaytradeRow {
   avoid_when: string;
   status: string;
   source: string;
+  historical_win_rate_pct: number | null;
+  historical_sample_size: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -41,6 +43,8 @@ function serialize(row: DaytradeRow) {
     avoidWhen: row.avoid_when,
     status: row.status,
     source: row.source,
+    historicalWinRatePct: row.historical_win_rate_pct,
+    historicalSampleSize: row.historical_sample_size,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DirectionBadge, SourceBadge, StatusBadge } from "./Badges";
+import { DirectionBadge, SourceBadge, StatusBadge, TrackRecordBadge } from "./Badges";
 
 export interface DaytradeDTO {
   id: string;
@@ -20,6 +20,8 @@ export interface DaytradeDTO {
   avoidWhen: string;
   status: string;
   source: string;
+  historicalWinRatePct: number | null;
+  historicalSampleSize: number | null;
 }
 
 function fmt(n: number): string {
@@ -57,6 +59,7 @@ export default function DaytradeCard({ setup, onTaken }: { setup: DaytradeDTO; o
             <span className="badge bg-base-700 text-slate-300">{setup.timeframe}</span>
             <StatusBadge status={setup.status} />
             <SourceBadge source={setup.source} />
+            <TrackRecordBadge winRatePct={setup.historicalWinRatePct} sampleSize={setup.historicalSampleSize} />
           </div>
         </div>
         <div className="text-right">

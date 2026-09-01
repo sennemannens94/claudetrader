@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSpotPrice } from "@/lib/binance";
 import { describeCloseReason, describeSkipReason } from "@/lib/paperTrade";
 import type { PaperTradeRow } from "@/lib/paperTrade";
+import { SCORE_THRESHOLDS } from "@/lib/paperStats";
 
 function serialize(row: PaperTradeRow, currentPrice: number | null) {
   const unrealizedPct =
@@ -150,9 +151,8 @@ function computeReport() {
     .sort((a, b) => b.totalPnlUsd - a.totalPnlUsd);
 
   // Score-drempel filter: als je alleen trades met score >= X had genomen
-  const scoreThresholds = [0, 50, 60, 70, 80, 90];
   const withScore = closed.filter((t) => t.score !== null) as (typeof closed[number] & { score: number })[];
-  const scoreFilter = scoreThresholds.map((threshold) => {
+  const scoreFilter = SCORE_THRESHOLDS.map((threshold) => {
     const subset = withScore.filter((t) => t.score >= threshold);
     const wins = subset.filter((t) => t.pnl_usd >= 0).length;
     return {

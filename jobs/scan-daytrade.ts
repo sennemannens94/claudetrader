@@ -4,6 +4,7 @@ import { analyzeDaytradeSetup } from "@/lib/daytrade";
 import { isStable } from "@/lib/coingecko";
 import { getSettings } from "@/lib/settings";
 import { sendAlertAndPaperTrade } from "@/lib/paperTrade";
+import { getHistoricalConfidence } from "@/lib/paperStats";
 import { DEMO_DAYTRADE_SETUPS } from "@/lib/demoData";
 import { acquireScanLock, releaseScanLock } from "@/lib/scanLock";
 
@@ -66,15 +67,18 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
   const upsert = db.prepare(
     `INSERT INTO daytrade_setup
       (id, pair, base_asset, timeframe, direction, entry_low, entry_high, stop_loss,
-       take_profit_1, take_profit_2, rr, score, why, avoid_when, status, source, created_at, updated_at)
+       take_profit_1, take_profit_2, rr, score, why, avoid_when, status, source,
+       historical_win_rate_pct, historical_sample_size, created_at, updated_at)
      VALUES
       (@id, @pair, @baseAsset, @timeframe, @direction, @entryLow, @entryHigh, @stopLoss,
-       @takeProfit1, @takeProfit2, @rr, @score, @why, @avoidWhen, 'nieuw', @source, @createdAt, @updatedAt)
+       @takeProfit1, @takeProfit2, @rr, @score, @why, @avoidWhen, 'nieuw', @source,
+       @historicalWinRatePct, @historicalSampleSize, @createdAt, @updatedAt)
      ON CONFLICT(id) DO UPDATE SET
        entry_low = excluded.entry_low, entry_high = excluded.entry_high, stop_loss = excluded.stop_loss,
        take_profit_1 = excluded.take_profit_1, take_profit_2 = excluded.take_profit_2, rr = excluded.rr,
        score = excluded.score, why = excluded.why, avoid_when = excluded.avoid_when,
-       status = 'nieuw', source = excluded.source, updated_at = excluded.updated_at`
+       status = 'nieuw', source = excluded.source, historical_win_rate_pct = excluded.historical_win_rate_pct,
+       historical_sample_size = excluded.historical_sample_size, updated_at = excluded.updated_at`
   );
   const statusOf = db.prepare(`SELECT status FROM daytrade_setup WHERE id = ?`);
 
@@ -89,6 +93,7 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
     takeProfit1: number;
     takeProfit2: number;
     why: string;
+    confidence: { sampleSize: number; winRatePct: number | null; sufficientData: boolean };
   }[] = [];
   const checkedPairs: string[] = [];
 
@@ -116,6 +121,8 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
         ...analysis.avoidReasons,
       ].join(". ") + ".";
 
+      const confidence = getHistoricalConfidence({ source: "daytrade", score: analysis.score });
+
       upsert.run({
         id,
         pair: ticker.symbol,
@@ -132,6 +139,8 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
         why,
         avoidWhen,
         source: "live",
+        historicalWinRatePct: confidence.winRatePct,
+        historicalSampleSize: confidence.sampleSize,
         createdAt: now,
         updatedAt: now,
       });
@@ -145,6 +154,7 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
         takeProfit1: analysis.takeProfit1,
         takeProfit2: analysis.takeProfit2,
         why,
+        confidence,
       });
     } catch {
       // sla dit paar over bij een tijdelijke fout (rate limit, netwerk) en ga door met de rest
@@ -185,6 +195,11 @@ async function runDaytradeScanInner(): Promise<{ count: number }> {
       binanceUrl: binanceSpotUrl(baseAsset),
       detailUrl: `${APP_URL}/daytrade`,
       score: setup.score,
+      historicalConfidence: {
+        sampleSize: setup.confidence.sampleSize,
+        winRatePct: setup.confidence.winRatePct,
+        sufficientData: setup.confidence.sufficientData,
+      },
     });
   }
 

@@ -5,6 +5,7 @@ import { explainRecommendation } from "@/lib/explain";
 import { getSettings } from "@/lib/settings";
 import { binanceSpotUrl } from "@/lib/binance";
 import { sendAlertAndPaperTrade } from "@/lib/paperTrade";
+import { getHistoricalConfidence } from "@/lib/paperStats";
 import { acquireScanLock, releaseScanLock } from "@/lib/scanLock";
 
 const STRONG_RECOMMENDATION_THRESHOLD = 80;
@@ -43,11 +44,13 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
     `INSERT INTO recommendation
       (id, coin_id, symbol, name, swing_score, risk, confidence, category, universe, why, pluses, minuses,
        horizon, invalidation, invalidation_price, price, market_cap, change_24h, change_7d, change_30d,
-       binance_symbol, binance_futures, score_breakdown, source, created_at)
+       binance_symbol, binance_futures, score_breakdown, source, historical_win_rate_pct, historical_sample_size,
+       created_at)
      VALUES
       (@id, @coinId, @symbol, @name, @swingScore, @risk, @confidence, @category, @universe, @why, @pluses, @minuses,
        @horizon, @invalidation, @invalidationPrice, @price, @marketCap, @change24h, @change7d, @change30d,
-       @binanceSymbol, @binanceFutures, @scoreBreakdown, @source, @createdAt)`
+       @binanceSymbol, @binanceFutures, @scoreBreakdown, @source, @historicalWinRatePct, @historicalSampleSize,
+       @createdAt)`
   );
 
   const now = new Date().toISOString();
@@ -88,7 +91,9 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
 
     const invalidationPrice = coin.change30d !== null && coin.change30d < 0 ? coin.price * 0.88 : coin.price * 0.85;
 
-    return { coin, score, breakdown, penalties, risk, explanation, invalidationPrice };
+    const confidence = getHistoricalConfidence({ source: "swing", category: coin.category, score });
+
+    return { coin, score, breakdown, penalties, risk, explanation, invalidationPrice, confidence };
   });
 
   const scored = results.filter((r): r is NonNullable<typeof r> => r !== null);
@@ -129,6 +134,8 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
         binanceFutures: r.coin.binanceFutures ? 1 : 0,
         scoreBreakdown: JSON.stringify(r.breakdown),
         source: universe.source,
+        historicalWinRatePct: r.confidence.winRatePct,
+        historicalSampleSize: r.confidence.sampleSize,
         createdAt: now,
       });
       written++;
@@ -159,6 +166,11 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
       detailUrl: `${APP_URL}/aanbevelingen`,
       category: pick.coin.category,
       score: pick.score,
+      historicalConfidence: {
+        sampleSize: pick.confidence.sampleSize,
+        winRatePct: pick.confidence.winRatePct,
+        sufficientData: pick.confidence.sufficientData,
+      },
     });
   }
 

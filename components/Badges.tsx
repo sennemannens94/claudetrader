@@ -34,6 +34,30 @@ export function DirectionBadge({ direction }: { direction: "long" | "short" }) {
   );
 }
 
+/** Toont hoe vergelijkbare signalen tot nu toe écht presteerden in Paper Lab (gesloten trades). */
+export function TrackRecordBadge({
+  winRatePct,
+  sampleSize,
+}: {
+  winRatePct: number | null;
+  sampleSize: number | null;
+}) {
+  if (!sampleSize || sampleSize < 3) return null; // te weinig data om zelfs maar te vermelden
+  if (sampleSize < 8) {
+    return (
+      <span className="badge bg-base-700 text-slate-400" title="Nog te weinig gesloten paper-trades voor een betrouwbaar cijfer">
+        trackrecord: nog te weinig data ({sampleSize})
+      </span>
+    );
+  }
+  const color = (winRatePct ?? 0) >= 50 ? "bg-accent/20 text-accent" : "bg-danger/20 text-danger";
+  return (
+    <span className={`badge ${color}`} title="Winrate van vergelijkbare signalen op basis van gesloten paper-trades">
+      trackrecord: {Math.round(winRatePct ?? 0)}% winrate ({sampleSize})
+    </span>
+  );
+}
+
 export function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
     nieuw: "bg-base-700 text-slate-300",

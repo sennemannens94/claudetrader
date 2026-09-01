@@ -27,6 +27,8 @@ interface RecommendationRow {
   binance_futures: number;
   score_breakdown: string;
   source: string;
+  historical_win_rate_pct: number | null;
+  historical_sample_size: number | null;
   created_at: string;
 }
 
@@ -56,6 +58,8 @@ function serialize(row: RecommendationRow) {
     binanceFutures: !!row.binance_futures,
     scoreBreakdown: JSON.parse(row.score_breakdown) as { label: string; points: number; max: number }[],
     source: row.source,
+    historicalWinRatePct: row.historical_win_rate_pct,
+    historicalSampleSize: row.historical_sample_size,
     createdAt: row.created_at,
   };
 }
