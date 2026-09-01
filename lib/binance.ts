@@ -80,6 +80,18 @@ export async function getAllTickers24h(base = BINANCE_BASE): Promise<BinanceTick
   return json;
 }
 
+function parseKlines(raw: unknown[][]): Kline[] {
+  return raw.map((k) => ({
+    openTime: k[0] as number,
+    open: parseFloat(k[1] as string),
+    high: parseFloat(k[2] as string),
+    low: parseFloat(k[3] as string),
+    close: parseFloat(k[4] as string),
+    volume: parseFloat(k[5] as string),
+    closeTime: k[6] as number,
+  }));
+}
+
 export async function getKlines(
   symbol: string,
   interval: "15m" | "1h" | "4h" | "1d",
@@ -90,15 +102,36 @@ export async function getKlines(
     `${base}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`
   );
   const raw = (await res.json()) as unknown[][];
-  return raw.map((k) => ({
-    openTime: k[0] as number,
-    open: parseFloat(k[1] as string),
-    high: parseFloat(k[2] as string),
-    low: parseFloat(k[3] as string),
-    close: parseFloat(k[4] as string),
-    volume: parseFloat(k[5] as string),
-    closeTime: k[6] as number,
-  }));
+  return parseKlines(raw);
+}
+
+/**
+ * Haalt historische klines op over een tijdsbereik, met paginering (Binance staat max 1000
+ * candles per call toe). Alleen gebruikt voor backtesting — de live scanners gebruiken de
+ * simpelere `getKlines` met een vaste `limit`.
+ */
+export async function getKlinesRange(
+  symbol: string,
+  interval: "15m" | "1h" | "4h" | "1d",
+  startTime: number,
+  endTime: number,
+  base = BINANCE_BASE
+): Promise<Kline[]> {
+  const all: Kline[] = [];
+  let cursor = startTime;
+  while (cursor < endTime) {
+    const res = await fetchWithRetry(
+      `${base}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&startTime=${cursor}&endTime=${endTime}&limit=1000`
+    );
+    const raw = (await res.json()) as unknown[][];
+    if (raw.length === 0) break;
+    const batch = parseKlines(raw);
+    all.push(...batch);
+    const lastCloseTime = batch[batch.length - 1].closeTime;
+    if (batch.length < 1000 || lastCloseTime >= endTime) break;
+    cursor = lastCloseTime + 1;
+  }
+  return all;
 }
 
 export async function getSpotPrice(symbol: string, base = BINANCE_BASE): Promise<number | null> {

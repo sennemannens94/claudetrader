@@ -20,6 +20,10 @@ trade op Binance te openen.
 - **Paper Lab** — elke Telegram-alert wordt automatisch een gesimuleerde ("paper") trade, zodat
   je kunt zien hoe signalen écht gepresteerd zouden hebben — inclusief de signalen die je niet
   live nam. Zie [Paper Lab](#paper-lab-simulatie-geen-live-trading) hieronder.
+- **Backtest** — speelt de daytrade-heuristiek af tegen historische Binance-candles (standaard de
+  laatste 14 dagen, max. 30) op de meest liquide pairs: welke setups waren er geweest, en hoe
+  hadden die écht gepresteerd? Zelfde trade-simulatie als Paper Lab (`lib/tradeSimulation.ts`),
+  maar dan in één keer doorgerekend i.p.v. live afgewacht.
 - **Alerts** — geschiedenis van alle meldingen, cooldown-regels, testknop.
 - **Watchlist** — handmatig coins toevoegen + automatisch gevonden kleinere coins met potentie.
 - **Instellingen** — Telegram/ntfy, scan-intervallen, market-cap-filters, risk appetite,

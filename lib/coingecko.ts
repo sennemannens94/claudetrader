@@ -126,7 +126,13 @@ export function guessCategory(symbol: string): string {
   return CATEGORY_MAP[symbol.toUpperCase()] ?? "overig";
 }
 
-const STABLE_SYMBOLS = new Set(["USDT", "USDC", "DAI", "FDUSD", "TUSD", "USDE", "PYUSD", "USDP", "GUSD"]);
+// Ontdekt tijdens het backtesten: USD1/RLUSD ontbraken en werden dus als "gewone" volatiele coin
+// meegenomen — een stablecoin-pair genereert dan alleen ruis (het micro-bewegingetje wordt volledig
+// opgegeten door fees/slippage, dus élk signaal erop is een gegarandeerd verlies, TP2 of niet).
+const STABLE_SYMBOLS = new Set([
+  "USDT", "USDC", "DAI", "FDUSD", "TUSD", "USDE", "PYUSD", "USDP", "GUSD",
+  "USD1", "RLUSD", "BUSD", "USDD", "USDS", "EURC", "EURS", "USTC",
+]);
 export function isStable(symbol: string): boolean {
   return STABLE_SYMBOLS.has(symbol.toUpperCase());
 }

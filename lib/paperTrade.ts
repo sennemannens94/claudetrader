@@ -3,6 +3,9 @@ import { getSettings, type Settings } from "./settings";
 import { getSpotPrice, getKlines, toUsdtPair, type Kline } from "./binance";
 import { sendAlert, sendPaperTradeNotification, type AlertPayload, type AlertType, type SendAlertResult } from "./notify";
 import { logError } from "./logger";
+import { computeFillPrice, feeUsd, resolveCandleHit } from "./tradeSimulation";
+
+export { resolveCandleHit };
 
 const APP_URL = process.env.APP_URL || "http://localhost:3000";
 
@@ -56,16 +59,6 @@ function fmt(n: number): string {
   if (n >= 100) return n.toFixed(2);
   if (n >= 1) return n.toFixed(4);
   return n.toFixed(8);
-}
-
-/** Slippage maakt een long-entry duurder en een long-exit goedkoper (lagere opbrengst) — altijd in het nadeel van de simulatie, zoals in echte handel. */
-function computeFillPrice(rawPrice: number, slippageBps: number, direction: "entry" | "exit"): number {
-  const factor = direction === "entry" ? 1 + slippageBps / 10000 : 1 - slippageBps / 10000;
-  return rawPrice * factor;
-}
-
-function feeUsd(notionalUsd: number, feesBps: number): number {
-  return notionalUsd * (feesBps / 10000);
 }
 
 /** Vertaalt het refSymbol van een alert naar een Binance-pair. Swing-alerts dragen een kaal
@@ -337,18 +330,6 @@ function finalizeClose(trade: PaperTradeRow, rawPrice: number, status: string, r
       trade.binance_url ?? ""
     );
   }
-}
-
-/** Puur, testbare functie: bij twijfel binnen dezelfde candle wint de stop-loss altijd. */
-export function resolveCandleHit(
-  candle: { high: number; low: number },
-  levels: { stopLoss: number; targetPrice: number }
-): "sl" | "tp" | null {
-  const hitSl = candle.low <= levels.stopLoss;
-  const hitTp = candle.high >= levels.targetPrice;
-  if (hitSl) return "sl"; // SL wint altijd bij twijfel, ook als TP in dezelfde candle geraakt werd
-  if (hitTp) return "tp";
-  return null;
 }
 
 async function processOpenTrade(trade: PaperTradeRow, settings: Settings): Promise<boolean> {

@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/aanbevelingen", label: "Aanbevelingen" },
   { href: "/daytrade", label: "Daytrade" },
   { href: "/paper", label: "Paper Lab" },
+  { href: "/backtest", label: "Backtest" },
   { href: "/alerts", label: "Alerts" },
   { href: "/watchlist", label: "Watchlist" },
   { href: "/instellingen", label: "Instellingen" },
