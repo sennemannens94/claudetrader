@@ -43,6 +43,8 @@ export interface AlertPayload {
   score?: number;
   /** Hoe presteerden vergelijkbare signalen tot nu toe écht, op basis van gesloten paper-trades. */
   historicalConfidence?: { sampleSize: number; winRatePct: number | null; sufficientData: boolean };
+  /** Gematchte nieuwsheadlines (lib/news.ts) — alleen de meest recente wordt in het bericht getoond. */
+  news?: { title: string; source: string }[];
 }
 
 function isOnCooldown(type: AlertType, refSymbol: string): boolean {
@@ -86,6 +88,9 @@ function formatMessage(payload: AlertPayload): string {
     lines.push(`Historische winrate dit type signaal: ${Math.round(hc.winRatePct!)}% (${hc.sampleSize} trades)`);
   } else if (hc && hc.sampleSize >= 3) {
     lines.push(`Nog te weinig paper-trade-historie voor een betrouwbare winrate (${hc.sampleSize} trades).`);
+  }
+  if (payload.news && payload.news.length > 0) {
+    lines.push(`In het nieuws: "${payload.news[0].title}" (${payload.news[0].source})`);
   }
   lines.push(`Trade openen: ${payload.binanceUrl}`);
   if (payload.detailUrl) lines.push(`Details: ${payload.detailUrl}`);

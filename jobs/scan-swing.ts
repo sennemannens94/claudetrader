@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { binanceSpotUrl } from "@/lib/binance";
 import { sendAlertAndPaperTrade } from "@/lib/paperTrade";
 import { getHistoricalConfidence } from "@/lib/paperStats";
+import { fetchAllHeadlines, matchHeadlinesToCoin } from "@/lib/news";
 import { acquireScanLock, releaseScanLock } from "@/lib/scanLock";
 
 const STRONG_RECOMMENDATION_THRESHOLD = 80;
@@ -45,16 +46,20 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
       (id, coin_id, symbol, name, swing_score, risk, confidence, category, universe, why, pluses, minuses,
        horizon, invalidation, invalidation_price, price, market_cap, change_24h, change_7d, change_30d,
        binance_symbol, binance_futures, score_breakdown, source, historical_win_rate_pct, historical_sample_size,
-       created_at)
+       news_json, created_at)
      VALUES
       (@id, @coinId, @symbol, @name, @swingScore, @risk, @confidence, @category, @universe, @why, @pluses, @minuses,
        @horizon, @invalidation, @invalidationPrice, @price, @marketCap, @change24h, @change7d, @change30d,
        @binanceSymbol, @binanceFutures, @scoreBreakdown, @source, @historicalWinRatePct, @historicalSampleSize,
-       @createdAt)`
+       @newsJson, @createdAt)`
   );
 
   const now = new Date().toISOString();
   let written = 0;
+
+  // Eén fetch (met eigen cache, lib/news.ts) i.p.v. per coin een aparte call — matching zelf is
+  // puur/in-memory en kan gewoon synchroon binnen de bestaande .map()-callback hieronder.
+  const headlines = await fetchAllHeadlines();
 
   const results = universe.coins.map((coin) => {
     if (settings.only_binance_listed && !coin.binanceListed) return null;
@@ -92,8 +97,9 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
     const invalidationPrice = coin.change30d !== null && coin.change30d < 0 ? coin.price * 0.88 : coin.price * 0.85;
 
     const confidence = getHistoricalConfidence({ source: "swing", category: coin.category, score });
+    const news = matchHeadlinesToCoin(headlines, coin.name, coin.symbol);
 
-    return { coin, score, breakdown, penalties, risk, explanation, invalidationPrice, confidence };
+    return { coin, score, breakdown, penalties, risk, explanation, invalidationPrice, confidence, news };
   });
 
   const scored = results.filter((r): r is NonNullable<typeof r> => r !== null);
@@ -136,6 +142,7 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
         source: universe.source,
         historicalWinRatePct: r.confidence.winRatePct,
         historicalSampleSize: r.confidence.sampleSize,
+        newsJson: JSON.stringify(r.news),
         createdAt: now,
       });
       written++;
@@ -171,6 +178,7 @@ async function runSwingScanInner(): Promise<{ count: number; source: string }> {
         winRatePct: pick.confidence.winRatePct,
         sufficientData: pick.confidence.sufficientData,
       },
+      news: pick.news,
     });
   }
 

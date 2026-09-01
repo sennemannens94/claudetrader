@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS recommendation (
   source TEXT NOT NULL DEFAULT 'live',
   historical_win_rate_pct REAL,
   historical_sample_size INTEGER,
+  news_json TEXT,
   created_at TEXT NOT NULL
 );
 
@@ -236,6 +237,7 @@ ensureColumn("recommendation", "historical_win_rate_pct REAL");
 ensureColumn("recommendation", "historical_sample_size INTEGER");
 ensureColumn("daytrade_setup", "historical_win_rate_pct REAL");
 ensureColumn("daytrade_setup", "historical_sample_size INTEGER");
+ensureColumn("recommendation", "news_json TEXT");
 
 db.prepare(
   `INSERT OR IGNORE INTO settings (id) VALUES (1)`

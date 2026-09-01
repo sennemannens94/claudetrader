@@ -29,6 +29,7 @@ interface RecommendationRow {
   source: string;
   historical_win_rate_pct: number | null;
   historical_sample_size: number | null;
+  news_json: string | null;
   created_at: string;
 }
 
@@ -60,6 +61,9 @@ function serialize(row: RecommendationRow) {
     source: row.source,
     historicalWinRatePct: row.historical_win_rate_pct,
     historicalSampleSize: row.historical_sample_size,
+    news: row.news_json
+      ? (JSON.parse(row.news_json) as { title: string; url: string; source: string; publishedAt: string }[])
+      : [],
     createdAt: row.created_at,
   };
 }

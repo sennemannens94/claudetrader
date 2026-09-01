@@ -29,6 +29,15 @@ export interface RecommendationDTO {
   source: string;
   historicalWinRatePct: number | null;
   historicalSampleSize: number | null;
+  news: { title: string; url: string; source: string; publishedAt: string }[];
+}
+
+function timeAgo(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const hours = Math.round(diffMs / (1000 * 60 * 60));
+  if (hours < 1) return "recent";
+  if (hours < 24) return `${hours}u geleden`;
+  return `${Math.round(hours / 24)}d geleden`;
 }
 
 function fmtUsd(n: number, small = false): string {
@@ -129,6 +138,24 @@ export default function CoinCard({ rec }: { rec: RecommendationDTO }) {
       </div>
 
       <p className="text-sm leading-relaxed text-slate-300">{rec.why}</p>
+
+      {rec.news.length > 0 && (
+        <div className="rounded-lg bg-base-800/60 p-3">
+          <div className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-400">📰 In het nieuws</div>
+          <ul className="space-y-1.5">
+            {rec.news.map((n) => (
+              <li key={n.url} className="text-sm">
+                <a href={n.url} target="_blank" rel="noreferrer" className="text-slate-300 hover:text-accent hover:underline">
+                  {n.title}
+                </a>
+                <span className="ml-1.5 text-xs text-slate-500">
+                  — {n.source}, {timeAgo(n.publishedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
